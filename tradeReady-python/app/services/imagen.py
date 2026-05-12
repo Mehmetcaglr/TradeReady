@@ -6,6 +6,12 @@ from google import genai
 from google.genai import types
 
 
+_IMAGEN_MODELS = [
+    "imagen-4.0-generate-001",
+    "imagen-4.0-fast-generate-001",
+]
+
+
 def generate_ad_image(prompt: str, api_key: str) -> str:
     client = genai.Client(api_key=api_key)
 
@@ -16,7 +22,7 @@ def generate_ad_image(prompt: str, api_key: str) -> str:
             config=types.GenerateImagesConfig(
                 number_of_images=1,
                 aspect_ratio="1:1",
-                safety_filter_level="block_low_and_above",  # ← düzeltildi
+                safety_filter_level="block_low_and_above",
             ),
         )
     except Exception as exc:
