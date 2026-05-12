@@ -72,6 +72,8 @@ async def analyze_image(request: ImageAnalysisRequest):
             gemini_api_key=settings.GEMINI_API_KEY,
             remove_bg_api_key=settings.REMOVE_BG_API_KEY,
             imagen_api_key=settings.GEMINI_API_KEY,
+            background_preference=request.background_preference,
+
         )
         return ImageAnalysisResponse(**result)
     except Exception as e:

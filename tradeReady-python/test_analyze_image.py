@@ -91,11 +91,7 @@ async def test_analyze_image(image_b64: str) -> None:
             f.write(base64.b64decode(ad_img))
         print(f"  Dosyaya kaydedildi     : {out_file}")
 
-    proc_img = data.get("processed_image_base64", "")
-    if proc_img:
-        with open("processed_image.png", "wb") as f:
-            f.write(base64.b64decode(proc_img))
-        print("\n  İşlenmiş görsel        : processed_image.png")
+
 
     print(f"\n  İşlem süresi           : {data.get('processing_time_ms')} ms")
 

@@ -5,7 +5,8 @@ import json
 import logging
 from typing import Any
 
-import google.generativeai as genai
+from google import genai  # ← yeni SDK
+from google.genai import types
 
 from app.core.config import get_settings
 from app.models.schemas import AnalysisReport, ProductInput
@@ -26,8 +27,7 @@ def _build_prompt(product: ProductInput, search_results: list[dict[str, Any]]) -
         "1. Yanıtını YALNIZCA geçerli JSON olarak ver, başka hiçbir şey yazma.\n"
         "2. Markdown kod bloğu (``` veya ```json) KULLANMA.\n"
         "3. JSON dışında hiçbir açıklama, başlık veya metin ekleme.\n"
-        "4. Tüm Türkçe alanları Türkçe yaz (reasoning, demand_reasoning, "
-        "target_audience, user_product_rank, differentiators, description, opportunity_areas).\n"
+        "4. Tüm Türkçe alanları Türkçe yaz.\n"
         "5. Fiyatları Türk Lirası (TL) cinsinden float sayı olarak ver.\n\n"
         "Döndürmen gereken JSON şeması (tam olarak bu yapıya uy):\n"
         "{\n"
@@ -44,26 +44,26 @@ def _build_prompt(product: ProductInput, search_results: list[dict[str, Any]]) -
         '  "recommendation": "sell|hold|avoid",\n'
         '  "reasoning": "string (TÜRKÇE)",\n'
         '  "price_analysis": {\n'
-        '    "min_price": float (TL, piyasadaki en düşük fiyat),\n'
-        '    "max_price": float (TL, piyasadaki en yüksek fiyat),\n'
-        '    "avg_price": float (TL, ortalama fiyat),\n'
-        '    "recommended_price": float (TL, kullanıcı ürünü için önerilen satış fiyatı),\n'
+        '    "min_price": float,\n'
+        '    "max_price": float,\n'
+        '    "avg_price": float,\n'
+        '    "recommended_price": float,\n'
         '    "price_position": "budget|mid-range|premium"\n'
         "  },\n"
         '  "demand_analysis": {\n'
         '    "demand_level": "low|medium|high",\n'
-        '    "demand_reasoning": "string (TÜRKÇE, 2-3 cümle, neden bu talep seviyesi)",\n'
+        '    "demand_reasoning": "string (TÜRKÇE)",\n'
         '    "seasonal_trend": "yes|no|unknown",\n'
-        '    "target_audience": "string (TÜRKÇE, kısa hedef kitle tanımı)"\n'
+        '    "target_audience": "string (TÜRKÇE)"\n'
         "  },\n"
         '  "market_position": {\n'
-        '    "user_product_rank": "string (TÜRKÇE, kullanıcı ürününün rakipler arasındaki tahmini konumu)",\n'
-        '    "differentiators": ["string (TÜRKÇE)", "string (TÜRKÇE)", "string (TÜRKÇE)"],\n'
+        '    "user_product_rank": "string (TÜRKÇE)",\n'
+        '    "differentiators": ["string", "string", "string"],\n'
         '    "entry_difficulty": "easy|medium|hard"\n'
         "  },\n"
         '  "competitor_weaknesses": {\n'
-        '    "description": "string (TÜRKÇE, rakip ürün yorumlarındaki ortak şikayetler ve eksiklikler)",\n'
-        '    "opportunity_areas": ["string (TÜRKÇE)", "string (TÜRKÇE)", "string (TÜRKÇE)"]\n'
+        '    "description": "string (TÜRKÇE)",\n'
+        '    "opportunity_areas": ["string", "string", "string"]\n'
         "  }\n"
         "}\n\n"
         "Girdi verisi:\n"
@@ -72,7 +72,6 @@ def _build_prompt(product: ProductInput, search_results: list[dict[str, Any]]) -
 
 
 def _extract_json(text: str) -> dict[str, Any] | None:
-    # Model bazen başına/sonuna metin koyabilir; en dış { } aralığını yakala.
     try:
         start = text.find("{")
         end = text.rfind("}")
@@ -88,57 +87,40 @@ def _extract_json(text: str) -> dict[str, Any] | None:
 
 
 async def analyze_with_gemini(product: ProductInput, search_results: list[dict[str, Any]]) -> AnalysisReport:
-    """
-    Gemini 2.0 Flash ile analiz yapar. Her durumda AnalysisReport döndürür.
-    Ham exception fırlatmaz.
-    """
     try:
         s = get_settings()
         if not s.GEMINI_API_KEY:
             raise ValueError("GEMINI_API_KEY is missing")
-        genai.configure(api_key=s.GEMINI_API_KEY)
+
         prompt = _build_prompt(product, search_results)
 
-        def _run() -> str:
-            # Prefer requested model, but fall back if the account can't access it.
-            model_candidates = [
-                "gemini-2.0-flash",
-                # Commonly available fallbacks:
-                "gemini-2.5-flash",
-                "gemini-1.5-flash",
-            ]
+        model_candidates = [
+            "gemini-2.5-flash",   # ← güncellendi
+            "gemini-2.0-flash",
+            "gemini-2.0-flash-lite",
+        ]
 
+        def _run() -> str:
             last_err: Exception | None = None
             for model_name in model_candidates:
                 try:
-                    model = genai.GenerativeModel(model_name)
-
-                    # Some SDK versions don't support response_mime_type; retry safely.
-                    try:
-                        resp = model.generate_content(
-                            prompt,
-                            generation_config={
-                                "temperature": 0.4,
-                                "response_mime_type": "application/json",
-                            },
-                        )
-                    except TypeError:
-                        resp = model.generate_content(
-                            prompt,
-                            generation_config={
-                                "temperature": 0.4,
-                            },
-                        )
-
-                    text = getattr(resp, "text", None)
+                    client = genai.Client(api_key=s.GEMINI_API_KEY)  # ← yeni SDK
+                    resp = client.models.generate_content(
+                        model=model_name,
+                        contents=prompt,
+                        config=types.GenerateContentConfig(
+                            temperature=0.4,
+                            response_mime_type="application/json",
+                        ),
+                    )
+                    text = resp.text
                     if isinstance(text, str) and text.strip():
                         return text
                     return str(resp)
                 except Exception as e:
                     last_err = e
                     msg = str(e).lower()
-                    # If it's a "model not found / not available" kind of error, try next model.
-                    if "notfound" in msg or "404" in msg or "no longer available" in msg or "not available" in msg:
+                    if "404" in msg or "not found" in msg or "not available" in msg:
                         continue
                     raise
 
@@ -152,13 +134,14 @@ async def analyze_with_gemini(product: ProductInput, search_results: list[dict[s
             raise ValueError("Gemini JSON parse failed")
 
         return AnalysisReport.model_validate(parsed)
+
     except Exception as e:
         s = get_settings()
         if s.DEBUG:
             logger.exception("Gemini analysis failed")
             reasoning = f"Gemini analysis failed: {type(e).__name__}: {e}"
         else:
-            reasoning = "Analysis could not be generated due to an upstream error or invalid model output."
+            reasoning = "Analysis could not be generated due to an upstream error."
         return AnalysisReport(
             competitors=[],
             market_saturation="high",
@@ -166,4 +149,3 @@ async def analyze_with_gemini(product: ProductInput, search_results: list[dict[s
             recommendation="avoid",
             reasoning=reasoning,
         )
-
