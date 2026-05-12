@@ -14,6 +14,10 @@ from app.services.prompts import build_prompt_generation_request, detect_categor
 
 logger = logging.getLogger(__name__)
 
+import imghdr
+
+
+
 # Gemini Vision model fallback sırası (yeni SDK model adları)
 _VISION_MODELS = [
     "gemini-2.0-flash",
@@ -108,6 +112,11 @@ async def analyze_and_generate(
     processed_image_base64: str = image_base64
     background_removed: bool = False
 
+    """yeni eklenen"""
+    image_bytes = base64.b64decode(processed_image_base64)
+    fmt = imghdr.what(None, h=image_bytes) or "png"
+    mime_type = f"image/{fmt}"  # "image/png" veya "image/jpeg" otomatik
+
     try:
         async with httpx.AsyncClient(timeout=30.0) as http_client:
             response = await http_client.post(
@@ -118,6 +127,7 @@ async def analyze_and_generate(
         if response.status_code == 200:
             processed_image_base64 = base64.b64encode(response.content).decode("utf-8")
             background_removed = True
+            mime_type = "image/png"
             logger.info("Arka plan başarıyla temizlendi.")
         else:
             logger.warning(
@@ -180,8 +190,16 @@ async def analyze_and_generate(
         try:
             fallback_client = genai.Client(api_key=imagen_api_key)
             flash_resp = fallback_client.models.generate_content(
-                model="gemini-2.0-flash-exp-image-generation",
-                contents=f"Create a professional advertising product photo. {ad_prompt}",
+                model="gemini-2.5-flash-image",
+                contents=[
+                    types.Part.from_bytes(
+                        data=base64.b64decode(processed_image_base64),  # ← orijinal görsel
+                        mime_type=mime_type,
+                    ),
+                    f"Bu görseldeki ürünü ({detected_product}) profesyonel reklam fotoğrafına dönüştür. "
+                    f"Ürünün şekli, rengi ve detayları birebir korunmalı. "
+                    f"Beyaz stüdyo arka planı, profesyonel ışıklandırma ekle."
+                ],
                 config=types.GenerateContentConfig(
                     response_modalities=["IMAGE", "TEXT"],
                 ),

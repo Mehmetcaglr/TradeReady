@@ -12,7 +12,7 @@ def generate_ad_image(prompt: str, api_key: str) -> str:
 
     try:
         response = client.models.generate_images(
-            model="imagen-3.0-generate-002",
+            model="imagen-4.0-generate-001",
             prompt=prompt,
             config=types.GenerateImagesConfig(
                 number_of_images=1,

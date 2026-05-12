@@ -4,6 +4,7 @@
 .env.*.local
 
 # Python virtual environment
+ven/
 venv/
 env/
 .venv/
