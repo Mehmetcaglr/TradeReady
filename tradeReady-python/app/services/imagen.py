@@ -7,17 +7,16 @@ from google.genai import types
 
 
 def generate_ad_image(prompt: str, api_key: str) -> str:
-    """Verilen prompt ile Imagen API kullanarak reklam görseli üretir ve base64 PNG string döndürür."""
     client = genai.Client(api_key=api_key)
 
     try:
         response = client.models.generate_images(
-            model="imagen-3.0-generate-002",
+            model="imagen-4.0-generate-001",
             prompt=prompt,
             config=types.GenerateImagesConfig(
                 number_of_images=1,
                 aspect_ratio="1:1",
-                safety_filter_level="block_few",
+                safety_filter_level="block_low_and_above",  # ← düzeltildi
             ),
         )
     except Exception as exc:

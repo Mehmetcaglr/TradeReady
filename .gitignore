@@ -4,6 +4,7 @@
 .env.*.local
 
 # Python virtual environment
+ven/
 venv/
 env/
 .venv/
@@ -28,14 +29,14 @@ build/
 htmlcov/
 *.xml
 
-# Generated / processed files
-processed_image.png
-*.png
-*.jpg
-*.jpeg
-*.gif
-*.webp
 
+# Generated / processed files
+generated_ad.png
+mum_1.png
+mum_2.png
+bileklik.png
+
+gem_model.py
 # IDE
 .idea/
 .vscode/

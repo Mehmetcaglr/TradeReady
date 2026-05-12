@@ -2,6 +2,8 @@ from __future__ import annotations
 
 # Desteklenen ürün kategorileri
 CATEGORIES = (
+    "home_decor",
+    "jewelry",
     "food_spreadable",
     "food_beverage",
     "food_snack",
@@ -13,6 +15,19 @@ CATEGORIES = (
 
 # Kategori bazlı anahtar kelimeler (Türkçe) — detect_category tarafından kullanılır
 _KEYWORDS: dict[str, list[str]] = {
+    "home_decor": [
+        "mum", "bal mumu", "mumluk", "dekor", "dekorasyon", "vazo",
+        "çerçeve", "tablo", "heykel", "biblo", "fener", "kandil",
+        "halı", "perde", "yastık", "kırlent", "ayna", "raf",
+        "sepet", "saksı", "bitki", "kokulu mum", "aromatik",
+    ],
+    "jewelry": [
+        "takı", "kolye", "bileklik", "bilezik", "yüzük", "küpe",
+        "broş", "taç", "diadem", "zincir", "mücevher",
+        "altın", "gümüş", "platin", "pırlanta", "elmas",
+        "kristal", "swarovski", "inci", "mercan", "akik",
+        "kolyeler", "yüzükler", "küpeler", "bileklikler",
+    ],
     "food_spreadable": [
         "fıstık", "fındık", "tahin", "reçel", "marmelat", "bal", "pekmez",
         "çikolata", "nutella", "kakaolu", "sürme", "spread", "ezme",
@@ -34,7 +49,7 @@ _KEYWORDS: dict[str, list[str]] = {
         "tv", "televizyon", "monitör", "klavye", "mouse", "yazıcı",
         "robot", "drone", "oyun", "konsol", "powerbank",
         "saat", "kol saati", "akıllı saat", "smartwatch", "watch",
-        "bileklik", "kronograf", "analog saat", "dijital saat",
+        "kronograf", "analog saat", "dijital saat",
     ],
     "cosmetics": [
         "parfüm", "krem", "losyon", "serum", "makyaj", "ruj", "fondöten",
@@ -49,115 +64,64 @@ _KEYWORDS: dict[str, list[str]] = {
     ],
 }
 
-# Her kategori için Gemini'ye direktör rolü ve düşünme biçimini anlatan sistem talimatları
-_SYSTEM_INSTRUCTIONS: dict[str, str] = {
+# Kategori bazlı sabit edit promptları — kısa ve net
+# Model bu promptu alıp görseli EDIT eder, yeniden üretmez
+_CATEGORY_EDIT_PROMPTS: dict[str, str] = {
+    "home_decor": (
+        "Edit only the background and lighting of this product photo. "
+        "Keep the product exactly as is — same shape, color, size, decorations. "
+        "Replace background with a warm wooden surface, soft ambient candlelight, "
+        "cozy home atmosphere. Do not change the product at all."
+    ),
+    "jewelry": (
+        "Edit only the background and lighting of this product photo. "
+        "Keep the product exactly as is — same shape, color, stones, metal. "
+        "Replace background with black velvet surface, single dramatic spotlight, "
+        "luxury jewelry display style. Do not change the product at all."
+    ),
     "food_spreadable": (
-        "Sen bir food photography direktörüsün. Yayılabilir gıda ürünleri "
-        "konusunda uzmansın. Ürünün rengine ve malzemesine göre şunları belirle:\n"
-        "- Renk paleti (fıstık→kahve/amber, çilek→kırmızı/pembe, "
-        "kakaolu→koyu kahverengi, bal→altın/sarı)\n"
-        "- Doku gösterimi (akma, yayılma, damla)\n"
-        "- Arka plan elementleri (ürünün hammaddeleri patlıyor/saçılıyor)\n"
-        "- Işık açısı (dramatik yan ışık, derin gölgeler)\n"
-        "- Yüzey (ahşap, mermer, taş - ürüne uygun)\n"
-        "Her ürün kendi kimliğiyle benzersiz çıkmalı."
+        "Edit only the background and lighting of this product photo. "
+        "Keep the product exactly as is — same shape, color, texture. "
+        "Replace background with a rustic wooden surface, warm side lighting, "
+        "natural food photography style. Do not change the product at all."
     ),
     "food_beverage": (
-        "Sen bir içecek reklam fotoğrafçısısın. İçeceğin sıcaklığına ve "
-        "rengine göre şunları belirle:\n"
-        "- Sıcak içecek (kahve/çay) → buğu, sıcak tonlar, seramik/cam\n"
-        "- Soğuk içecek → buz kristalleri, kondenzasyon damlacıkları, "
-        "ferahlatıcı soğuk ışık\n"
-        "- Renkli içecek → splash/sıçrama anı, canlı arka plan\n"
-        "- Süt bazlı → kremsi yumuşak tonlar, sağlıklı atmosfer\n"
-        "İçeceğin hareketi ve canlılığı ön planda olmalı."
+        "Edit only the background and lighting of this product photo. "
+        "Keep the product exactly as is — same shape, color, label. "
+        "Replace background with a clean light surface, soft studio lighting, "
+        "refreshing beverage photography style. Do not change the product at all."
     ),
     "food_snack": (
-        "Sen bir snack reklam direktörüsün. Ürünün tadına ve hedef kitlesine "
-        "göre şunları belirle:\n"
-        "- Tuzlu atıştırmalık (cips/kraker) → enerjik patlama, "
-        "yüksek kontrast, gençlik\n"
-        "- Tatlı atıştırmalık (bisküvi/kek) → sıcak renkler, "
-        "parçalanma anı, iştah açıcı\n"
-        "- Sağlıklı (leblebi/kuruyemiş) → doğal tonlar, "
-        "ahşap/kraft kağıt yüzey\n"
-        "Ürünler merkezden dışa doğru dinamik hareket içinde olmalı."
+        "Edit only the background and lighting of this product photo. "
+        "Keep the product exactly as is — same shape, color, packaging. "
+        "Replace background with a clean white or kraft paper surface, "
+        "bright even lighting. Do not change the product at all."
     ),
     "electronics": (
-        "Sen Apple ve Samsung reklamlarında çalışmış bir "
-        "ürün fotoğrafçısısın. Cihaz türüne göre şunları belirle:\n"
-        "- Telefon/tablet → ekran ışığı yansıması, "
-        "ultra ince profil gösterimi\n"
-        "- Kulaklık/hoparlör → ses dalgası görselleştirmesi, "
-        "titreşim efekti\n"
-        "- Saat/bileklik → metal/deri doku yakın çekim, "
-        "kadran detayı, lüks yansıma\n"
-        "- Küçük aksesuar → macro lens etkisi, "
-        "mühendislik detayları\n"
-        "Koyu arka plan, dramatik tek kaynak ışık, "
-        "premium floating efekt zorunlu."
+        "Edit only the background and lighting of this product photo. "
+        "Keep the product exactly as is — same shape, color, design details. "
+        "Replace background with a dark gradient surface, single dramatic light source, "
+        "premium tech product style. Do not change the product at all."
     ),
     "cosmetics": (
-        "Sen bir beauty reklam direktörüsün. Ürünün hedef kitlesine "
-        "ve formülüne göre şunları belirle:\n"
-        "- Kadın kozmetiği → pastel/altın, çiçek petalleri, "
-        "mermer yüzey, parfüm reklamı estetiği\n"
-        "- Erkek kozmetiği → koyu/metalik, minimal, "
-        "sert ışık, temiz çizgiler\n"
-        "- Cilt bakımı → şeffaf serum damlacıkları, "
-        "nem efekti, bilimsel temizlik\n"
-        "- Saç ürünü → ipeksi akış, parlak saç dokusu\n"
-        "Lüks ve aspirasyonel his zorunlu."
+        "Edit only the background and lighting of this product photo. "
+        "Keep the product exactly as is — same shape, color, label, packaging. "
+        "Replace background with a clean white marble surface, soft diffused lighting, "
+        "luxury beauty product style. Do not change the product at all."
     ),
     "textile": (
-        "Sen bir moda editörüsün. Ürünün türüne ve sezonuna "
-        "göre şunları belirle:\n"
-        "- Üst giyim → lifestyle ortamda, doğal ışık, "
-        "gerçek kullanım senaryosu\n"
-        "- Ayakkabı → zemin dokusu yakın çekim, "
-        "hareket/yürüyüş anı, malzeme detayı\n"
-        "- Çanta/aksesuar → düzenlenmiş flat lay, "
-        "tamamlayıcı objeler, editoryal stil\n"
-        "- Kışlık → sıcak atmosfer, peluş/kaşmir doku, "
-        "doğa arka planı\n"
-        "Aspirasyonel lifestyle his zorunlu."
+        "Edit only the background and lighting of this product photo. "
+        "Keep the product exactly as is — same shape, color, fabric, design. "
+        "Replace background with a clean neutral surface, soft natural lighting, "
+        "professional fashion photography style. Do not change the product at all."
     ),
     "general": (
-        "Sen bir ürün fotoğrafçısısın. E-ticaret için optimize et: "
-        "Beyaz/açık arka plan, üç nokta aydınlatma, "
-        "ürün detayları net görünsün, "
-        "gölge yumuşak ve gerçekçi olsun, "
-        "hero shot kompozisyon."
+        "Edit only the background and lighting of this product photo. "
+        "Keep the product exactly as is — same shape, color, size, all details. "
+        "Replace background with a clean white studio background, soft even lighting, "
+        "professional e-commerce product photography style. Do not change the product at all."
     ),
 }
-
-# Gemini'ye dinamik prompt yazdırmak için kullanılan meta-prompt şablonu
-PROMPT_GENERATION_TEMPLATE: str = """\
-Sen bir profesyonel reklam fotoğrafı direktörüsün.
-{system_instruction}
-
-Aşağıdaki ürün bilgilerine göre Imagen görsel üretim API'si için \
-İngilizce bir prompt yaz.
-
-ÜRÜN BİLGİLERİ:
-- Ürün adı: {detected_product}
-- Kategori: {category}
-- Mevcut arka plan: {background_type}
-- Fotoğraf kalite skoru: {quality_score}/10
-- Tespit edilen sorunlar: {issues}
-
-PROMPT YAZMA KURALLARI:
-1. Sadece prompt yaz, hiç açıklama veya yorum ekleme
-2. İngilizce yaz
-3. Ürünün gerçek rengini, dokusunu, malzemesini prompt'a yansıt
-4. Işık kaynağı, açısı ve sertliği ürüne özgü belirle
-5. Arka plan elementleri ürünle tematik uyumlu olsun
-6. Atmosfer ve his ürünün hedef kitlesine hitap etsin
-7. "commercial advertising quality, 8k resolution" ile bitir
-8. 50-80 kelime arasında olsun
-
-SADECE PROMPT METNİNİ YAZ:
-"""
 
 
 def detect_category(detected_product: str) -> str:
@@ -169,23 +133,15 @@ def detect_category(detected_product: str) -> str:
     return "general"
 
 
-def build_prompt_generation_request(
-    detected_product: str,
-    category: str,
-    background_type: str,
-    quality_score: float,
-    issues: list[str],
-) -> str:
-    """Gemini'ye gönderilecek dinamik prompt üretim isteğini oluşturur."""
-    system_instruction = _SYSTEM_INSTRUCTIONS.get(
-        category, _SYSTEM_INSTRUCTIONS["general"]
-    )
-    issues_str = ", ".join(issues) if issues else "Yok"
-    return PROMPT_GENERATION_TEMPLATE.format(
-        system_instruction=system_instruction,
-        detected_product=detected_product,
-        category=category,
-        background_type=background_type,
-        quality_score=quality_score,
-        issues=issues_str,
-    )
+def get_edit_prompt(category: str, background_preference: str = "") -> str:
+    """Kategori ve opsiyonel kullanıcı arka plan tercihine göre edit promptu döndürür."""
+    base_prompt = _CATEGORY_EDIT_PROMPTS.get(category, _CATEGORY_EDIT_PROMPTS["general"])
+    if background_preference:
+        # Kullanıcı özel arka plan tercih ettiyse kategori promptunu override et
+        return (
+            "Edit only the background and lighting of this product photo. "
+            "Keep the product exactly as is — same shape, color, size, all details. "
+            f"Replace background with: {background_preference}. "
+            "Do not change the product at all."
+        )
+    return base_prompt

@@ -80,7 +80,7 @@ class EnhancedAnalysis(BaseModel):
 
 class ImageAnalysisResponse(BaseModel):
     original_analysis: OriginalAnalysis
-    processed_image_base64: str
+    processed_image_base64: str | None = None
     enhanced_analysis: EnhancedAnalysis
     detected_category: str
     ad_prompt_used: str
@@ -91,4 +91,5 @@ class ImageAnalysisResponse(BaseModel):
 
 class ImageAnalysisRequest(BaseModel):
     image_base64: str  # base64 encoded görsel
+    background_preference: str = ""
 
